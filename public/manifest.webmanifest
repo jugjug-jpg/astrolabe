@@ -1,0 +1,17 @@
+{
+  "name": "Astrolabe — 出生図を描き、読み解く",
+  "short_name": "Astrolabe",
+  "description": "生年月日と場所から出生図（ホロスコープ）を描き、読み方・運勢・開運の土地まで案内するアプリ。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0C0B0A",
+  "theme_color": "#0C0B0A",
+  "lang": "ja",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" }
+  ]
+}

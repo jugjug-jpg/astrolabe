@@ -8,7 +8,23 @@
     <meta property="og:title" content="Astrolabe — 出生図を描き、読み解く" />
     <meta property="og:description" content="太陽・月・上昇星座から惑星の配置、いまの運勢、開運の土地まで。" />
     <meta property="og:type" content="website" />
-    <style>html,body,#root{margin:0;padding:0;min-height:100%;background:#070912;}</style>
+
+    <!-- PWA / ホーム画面追加でネイティブアプリのように全画面起動 -->
+    <meta name="theme-color" content="#0C0B0A" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Astrolabe" />
+
+    <style>
+      html,body,#root{margin:0;padding:0;min-height:100%;background:#0C0B0A;}
+      /* PWA standalone起動時：ノッチ／ホームインジケーター領域を避ける */
+      body{ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    </style>
   </head>
   <body>
     <div id="root"></div>

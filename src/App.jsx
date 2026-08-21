@@ -5,22 +5,65 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
    天体位置: Paul Schlyter 低精度法（サイン判定に十分な精度で検証済み）
    ============================================================ */
 
-/* ---------- palette ---------- */
+/* ---------- palette ----------
+   design system: Celestial / Occult Editorial（7色のみ・面積比 ink60 / paper20 / deep14 / ember6）
+   キー名は既存コードとの互換のため据え置き、値だけをシステムの正式トークンに合わせている */
 const C = {
-  void: "#0a0820",
-  ink: "#131033",
-  ink2: "#1e1a48",
-  brass: "#8b6dff",
-  brassDim: "#6a4fd0",
-  gold: "#bda8ff",
-  ivory: "#ecebff",
-  slate: "#9c98cf",
-  rose: "#ff6f91",
-  roseDim: "#c24a68",
-  teal: "#4fd6c0",
-  line: "rgba(150,130,255,0.16)",
+  void: "#0C0B0A",       // --color-ink   page bg（全体の6割）
+  ink: "#161412",        // --ink-soft    面の切り替え／カード地
+  ink2: "#161412",        // 入力欄などの面（ink-softと同じ、罫線で切る）
+  paper: "#EDE3D2",       // --color-paper 反転ページ（使用は控えめに）
+  paperDim: "rgba(227,214,190,.62)", // 暗い面の上の弱い文字（lunar減光）
+  navy: "#16344E",        // --color-deep  藍。特集・長文パネルのみ
+  navyDim: "#102838",
+  brass: "#E0712A",       // --color-ember 唯一の強い色。惑星・点・小さな印のみ
+  brassDim: "#B85A1E",
+  gold: "#B4682F",        // --color-copper 罫線・小見出し
+  ivory: "#E3D6BE",       // --color-lunar 暗地の文字（純白は使わない）
+  slate: "rgba(227,214,190,.56)", // lunarを弱めた補助テキスト
+  rose: "#B4682F",         // 緊張＝copper（新色を足さずcopperで代用）
+  roseDim: "#8f5325",
+  teal: "#5C87A3",         // 調和＝deepを明るく起こした色（copper/emberと対比）
+  line: "rgba(180,104,47,.45)",    // --line 銅のヘアライン（軌道線・二重枠）
+  lineSoft: "rgba(227,214,190,.22)", // --line-quiet 静かな罫（表の行区切り等）
 };
-const MUSTARD = "#8b6dff";
+const MUSTARD = "#E0712A";
+
+/* ---------- type ----------
+   display=Bodoni Moda / jp見出し・本文=Shippori Mincho / util(欧文小見出し・数字・日付)=Jost
+   和文にゴシックを混ぜない。欧文の大文字組みとだけ字間で釣り合わせる。 */
+const SYM = "'Noto Sans Symbols 2', 'Noto Sans Symbols'";
+const F = {
+  display: `'Bodoni Moda', ${SYM}, serif`,          // ワードマーク・大きな欧文見出し
+  head: `'Shippori Mincho', ${SYM}, serif`,          // 和文見出し（t-jp-d）
+  body: `'Shippori Mincho', ${SYM}, serif`,          // 和文本文（t-jp）
+  util: `'Jost', ${SYM}, sans-serif`,                // 欧文の小見出し・タグ・日付・数字専用
+};
+
+/* ---------- ornaments（design systemの四光星グリフ） ---------- */
+function Sparkle({ size = 12, color = C.brass, style }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable="false"
+      style={{ display: "block", flex: "none", ...style }}>
+      <path d="M12 0 C12.7 7.6 16.4 11.3 24 12 C16.4 12.7 12.7 16.4 12 24 C11.3 16.4 7.6 12.7 0 12 C7.6 11.3 11.3 7.6 12 0 Z" fill={color} />
+    </svg>
+  );
+}
+
+/* 大トラッキングの和文見出し＋小さな副題 */
+function Rubric({ title, sub, align = "center", mb = 22 }) {
+  return (
+    <div style={{ textAlign: align, marginBottom: mb }}>
+      <div style={{ fontFamily: F.head, fontSize: "clamp(19px,3vw,27px)", color: C.ivory, fontWeight: 500, letterSpacing: ".16em", lineHeight: 1.3 }}>{title}</div>
+      {sub && <div className="eyebrow-jp" style={{ marginTop: 9 }}>{sub}</div>}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: align === "center" ? "center" : "flex-start", gap: 10, marginTop: 13 }}>
+        <span aria-hidden style={{ display: "block", width: 26, height: 1, background: C.line }} />
+        <Sparkle size={9} />
+        <span aria-hidden style={{ display: "block", width: 26, height: 1, background: C.line }} />
+      </div>
+    </div>
+  );
+}
 
 /* ---------- astro core (verified in node) ---------- */
 const D2R = Math.PI / 180, R2D = 180 / Math.PI;
@@ -120,18 +163,18 @@ function computeChart({ Y, M, Dd, hh, mm, tz, lon, lat, hasTime }) {
 
 /* ---------- reference data ---------- */
 const SIGNS = [
-  { jp: "牡羊座", g: "♈", el: "火", q: "活動", kw: "開拓・勇気・衝動" },
-  { jp: "牡牛座", g: "♉", el: "地", q: "不動", kw: "安定・五感・粘り強さ" },
-  { jp: "双子座", g: "♊", el: "風", q: "柔軟", kw: "好奇心・情報・軽やかさ" },
-  { jp: "蟹座", g: "♋", el: "水", q: "活動", kw: "情愛・保護・共感" },
-  { jp: "獅子座", g: "♌", el: "火", q: "不動", kw: "自己表現・誇り・創造" },
-  { jp: "乙女座", g: "♍", el: "地", q: "柔軟", kw: "分析・献身・実務" },
-  { jp: "天秤座", g: "♎", el: "風", q: "活動", kw: "調和・美意識・関係性" },
-  { jp: "蠍座", g: "♏", el: "水", q: "不動", kw: "深さ・探究・情熱" },
-  { jp: "射手座", g: "♐", el: "火", q: "柔軟", kw: "自由・冒険・哲学" },
-  { jp: "山羊座", g: "♑", el: "地", q: "活動", kw: "達成・責任・現実性" },
-  { jp: "水瓶座", g: "♒", el: "風", q: "不動", kw: "革新・個性・博愛" },
-  { jp: "魚座", g: "♓", el: "水", q: "柔軟", kw: "共感・夢・境界のなさ" },
+  { jp: "牡羊座", en: "ARIES", g: "♈︎", el: "火", q: "活動", kw: "開拓・勇気・衝動" },
+  { jp: "牡牛座", en: "TAURUS", g: "♉︎", el: "地", q: "不動", kw: "安定・五感・粘り強さ" },
+  { jp: "双子座", en: "GEMINI", g: "♊︎", el: "風", q: "柔軟", kw: "好奇心・情報・軽やかさ" },
+  { jp: "蟹座", en: "CANCER", g: "♋︎", el: "水", q: "活動", kw: "情愛・保護・共感" },
+  { jp: "獅子座", en: "LEO", g: "♌︎", el: "火", q: "不動", kw: "自己表現・誇り・創造" },
+  { jp: "乙女座", en: "VIRGO", g: "♍︎", el: "地", q: "柔軟", kw: "分析・献身・実務" },
+  { jp: "天秤座", en: "LIBRA", g: "♎︎", el: "風", q: "活動", kw: "調和・美意識・関係性" },
+  { jp: "蠍座", en: "SCORPIO", g: "♏︎", el: "水", q: "不動", kw: "深さ・探究・情熱" },
+  { jp: "射手座", en: "SAGITTARIUS", g: "♐︎", el: "火", q: "柔軟", kw: "自由・冒険・哲学" },
+  { jp: "山羊座", en: "CAPRICORN", g: "♑︎", el: "地", q: "活動", kw: "達成・責任・現実性" },
+  { jp: "水瓶座", en: "AQUARIUS", g: "♒︎", el: "風", q: "不動", kw: "革新・個性・博愛" },
+  { jp: "魚座", en: "PISCES", g: "♓︎", el: "水", q: "柔軟", kw: "共感・夢・境界のなさ" },
 ];
 const PLANETS = [
   { k: "Sun", jp: "太陽", g: "☉", dom: "人生の目的と本質・輝く場所", grp: "light" },
@@ -153,9 +196,9 @@ const HOUSES = [
   "恋愛・創造・遊び", "仕事・健康・習慣", "パートナーシップ・対人", "深い絆・変容",
   "探求・旅・哲学", "社会的地位・天職", "仲間・未来のビジョン", "潜在意識・秘密",
 ];
-const ELEMENTS = { 火: { c: "#ff7d6b", d: "情熱・直感で動く" }, 地: { c: "#c9a96b", d: "現実・安定を築く" }, 風: { c: "#4fd6c0", d: "思考・伝達で繋ぐ" }, 水: { c: "#7aa0ff", d: "感情・共感で満たす" } };
+const ELEMENTS = { 火: { c: C.brass, d: "情熱・直感で動く" }, 地: { c: C.gold, d: "現実・安定を築く" }, 風: { c: C.slate, d: "思考・伝達で繋ぐ" }, 水: { c: C.teal, d: "感情・共感で満たす" } };
 const ASPECTS = [
-  { name: "合", en: "0°", ang: 0, orb: 8, harm: "focus", col: C.gold, note: "強調・融合" },
+  { name: "合", en: "0°", ang: 0, orb: 8, harm: "focus", col: C.brass, note: "強調・融合" },
   { name: "セクスタイル", en: "60°", ang: 60, orb: 5, harm: "soft", col: C.teal, note: "才能・チャンス" },
   { name: "スクエア", en: "90°", ang: 90, orb: 6, harm: "hard", col: C.rose, note: "緊張・成長の芽" },
   { name: "トライン", en: "120°", ang: 120, orb: 7, harm: "soft", col: C.teal, note: "自然な才能・流れ" },
@@ -401,11 +444,11 @@ function trContrib(tp, asp) {
   return H * impact;
 }
 function trLevel(s) {
-  if (s >= 2) return { t: "絶好調", arrow: "↑↑", c: "#E7D3A1" };
-  if (s >= 0.7) return { t: "運気アップ", arrow: "↑", c: "#6FA8A6" };
-  if (s > -0.7) return { t: "おだやか", arrow: "→", c: "#8A8FA6" };
-  if (s > -2) return { t: "踏ん張りどき", arrow: "↓", c: "#B4566A" };
-  return { t: "充電期", arrow: "↓↓", c: "#B4566A" };
+  if (s >= 2) return { t: "絶好調", arrow: "↑↑", c: C.brass };
+  if (s >= 0.7) return { t: "運気アップ", arrow: "↑", c: C.teal };
+  if (s > -0.7) return { t: "おだやか", arrow: "→", c: C.slate };
+  if (s > -2) return { t: "踏ん張りどき", arrow: "↓", c: C.gold };
+  return { t: "充電期", arrow: "↓↓", c: C.gold };
 }
 
 /* ---------- 開運の土地（アストロカートグラフィー）用データ ---------- */
@@ -678,56 +721,122 @@ export default function App() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: `radial-gradient(1100px 640px at 78% -12%, #38268f 0%, #1c1650 34%, ${C.ink} 62%, ${C.void} 100%)`, color: C.ivory, fontFamily: "'Zen Kaku Gothic New', sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: C.void, color: C.ivory, fontFamily: F.body, letterSpacing: ".02em" }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@300;400;500&family=Shippori+Mincho:wght@400;500;600;700&family=Noto+Sans+Symbols+2&display=swap');
         * { box-sizing: border-box; }
-        input, select, button { font-family: inherit; }
-        input[type=date], input[type=time], input[type=text], select {
-          background: rgba(18,15,46,0.72); border: 1px solid ${C.line}; color: ${C.ivory};
-          border-radius: 13px; padding: 12px 14px; font-size: 15px; width: 100%; outline: none;
-          transition: border-color .2s, box-shadow .2s;
+        input, select, button, textarea { font-family: inherit; }
+
+        /* ---- ノイズ質感：design system 06「全面に微粒子ノイズ」 ---- */
+        .grain { position:fixed; inset:0; pointer-events:none; z-index:99; opacity:.05;
+          background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence baseFrequency='.9' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"); }
+
+        /* ---- 罫線だけの入力。数字・日付はJost、和文はShippori Mincho ---- */
+        input[type=date], input[type=time], input[type=text], input[type=number], select {
+          background: transparent; border: none; border-bottom: 1px solid ${C.line};
+          color: ${C.ivory}; border-radius: 0; padding: 9px 2px; font-size: 15px; width: 100%; outline: none;
+          letter-spacing: .04em; transition: border-color .25s, background .25s;
         }
-        input:focus, select:focus { border-color: ${C.brass}; box-shadow: 0 0 0 3px rgba(139,109,255,0.22); }
+        input[type=date], input[type=time], input[type=number] { font-family: ${F.util}; letter-spacing: .06em; }
+        input[type=text], select { font-family: ${F.body}; }
+        select { appearance:none; -webkit-appearance:none; padding-right: 22px;
+          background-image: linear-gradient(45deg,transparent 50%,${C.gold} 50%),linear-gradient(135deg,${C.gold} 50%,transparent 50%);
+          background-position: calc(100% - 11px) calc(50% + 1px), calc(100% - 6px) calc(50% + 1px);
+          background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+        select option { background: ${C.ink}; color: ${C.ivory}; }
+        input:focus, select:focus { border-bottom-color: ${C.gold}; background: rgba(180,104,47,0.06); }
         input[type=date]::-webkit-calendar-picker-indicator,
-        input[type=time]::-webkit-calendar-picker-indicator { filter: invert(0.7) sepia(1) saturate(5) hue-rotate(225deg); cursor: pointer; }
-        ::selection { background: rgba(139,109,255,0.4); }
-        .lbl { font-size: 12px; letter-spacing: .06em; color: ${C.slate}; font-weight: 600; margin-bottom: 8px; display:block; }
-        .draw { stroke-dasharray: 1; stroke-dashoffset: 1; pathLength: 1; animation: draw 1.6s ease forwards; }
+        input[type=time]::-webkit-calendar-picker-indicator { filter: invert(.62) sepia(1) saturate(4) hue-rotate(342deg); cursor: pointer; opacity:.8; }
+        ::selection { background: rgba(224,113,42,0.35); color:${C.void}; }
+
+        /* ---- eyebrow：欧文はJost（system準拠）／和文はShippori Minchoで字間を広く ---- */
+        .lbl { font-family:${F.body}; font-size: 11px; letter-spacing: .22em; color: ${C.gold};
+               font-weight: 500; margin-bottom: 4px; display:block; }
+        .eyebrow { font-family:${F.util}; font-size: 10px; letter-spacing: .34em; text-transform: uppercase;
+               color: ${C.gold}; font-weight: 300; }
+        .eyebrow-jp { font-family:${F.head}; font-size: 11.5px; letter-spacing: .38em; color: ${C.gold}; font-weight: 500; }
+        .disp { font-family:${F.display}; font-weight: 400; letter-spacing: .18em; text-transform: uppercase; }
+        .num { font-family:${F.util}; letter-spacing: .04em; }
+
+        /* ---- motion ---- */
+        .draw { stroke-dasharray: 1; stroke-dashoffset: 1; pathLength: 1; animation: draw 2s ease forwards; }
         @keyframes draw { to { stroke-dashoffset: 0; } }
-        .fadein { opacity: 0; animation: fadein .9s ease forwards; }
+        .fadein { opacity: 0; animation: fadein 1.1s ease forwards; }
         @keyframes fadein { to { opacity: 1; } }
-        .rise { opacity:0; transform: translateY(8px); animation: rise .7s cubic-bezier(.2,.7,.2,1) forwards; }
+        .rise { opacity:0; transform: translateY(8px); animation: rise .8s cubic-bezier(.2,.7,.2,1) forwards; }
         @keyframes rise { to { opacity:1; transform:none; } }
         @media (prefers-reduced-motion: reduce){ .draw,.fadein,.rise{ animation:none; opacity:1; stroke-dashoffset:0; transform:none; } }
-        .btn-gold { background: linear-gradient(135deg, #9b7cff, #6f4ff0); color:#fff; border:none; border-radius:999px;
-          padding: 14px 30px; font-weight:700; letter-spacing:.01em; font-size:15px; cursor:pointer; box-shadow: 0 10px 24px rgba(124,92,246,0.38); transition: filter .2s, transform .12s, box-shadow .2s; }
-        .btn-gold:hover{ filter: brightness(1.06); box-shadow: 0 12px 30px rgba(124,92,246,0.5); } .btn-gold:active{ transform: translateY(1px); }
-        .btn-ghost{ background:rgba(139,109,255,0.08); border:1px solid ${C.line}; color:${C.gold}; border-radius:999px; padding:10px 18px;
-          font-size:13px; font-weight:600; cursor:pointer; transition: border-color .2s, background .2s; display:inline-flex; align-items:center; gap:8px; }
-        .btn-ghost:hover{ border-color:${C.brass}; background:rgba(139,109,255,0.16); }
-        .card { background: linear-gradient(180deg, rgba(41,35,92,0.60), rgba(27,23,64,0.55)); border:1px solid ${C.line}; border-radius:20px; box-shadow: 0 10px 34px rgba(6,4,24,0.35); }
-        .tabbtn { background:none; border:none; color:${C.slate}; padding:10px 4px; cursor:pointer; font-size:14px; font-weight:600; position:relative; }
-        .tabbtn.on { color:${C.gold}; }
-        .tabbtn.on:after{ content:''; position:absolute; left:0; right:0; bottom:-1px; height:2.5px; border-radius:3px; background:linear-gradient(90deg,#9b7cff,#6f4ff0); }
-        .rowline:not(:last-child){ border-bottom:1px solid rgba(150,130,255,0.12); }
-        .chk { appearance:none; width:18px; height:18px; border:1px solid ${C.line}; border-radius:6px; background:rgba(18,15,46,.7); cursor:pointer; position:relative; }
-        .chk:checked{ background:linear-gradient(135deg,#9b7cff,#6f4ff0); border-color:transparent; }
-        .chk:checked:after{ content:'✓'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; }
+
+        /* ---- ボタン：塗りはhoverのみ。ember(唯一の強い色)は面で使わない ---- */
+        .btn-gold { display:inline-block; background: transparent; color:${C.ivory}; border:1px solid ${C.line}; border-radius:999px;
+          padding: 14px 34px; font-family:${F.body}; font-weight:500; letter-spacing:.16em; font-size:13px; cursor:pointer;
+          transition: background .3s ease, color .3s ease, border-color .3s ease; }
+        .btn-gold:hover, .btn-gold:focus-visible{ background:${C.brass}; border-color:${C.brass}; color:${C.void}; }
+        .btn-gold:active{ transform: translateY(1px); }
+        .btn-ghost{ background:transparent; border:1px solid ${C.lineSoft}; color:${C.slate}; border-radius:999px; padding:9px 20px;
+          font-family:${F.body}; font-size:12px; font-weight:400; letter-spacing:.1em; cursor:pointer;
+          transition: border-color .25s, color .25s; display:inline-flex; align-items:center; gap:9px; }
+        .btn-ghost:hover{ border-color:${C.line}; color:${C.brass}; }
+
+        /* ---- カード：Orbit Framesの「二重枠」。線は必ず1px・copper、影はつけない ---- */
+        .card { position:relative; background: ${C.ink}; border:1px solid ${C.line}; border-radius:2px; }
+        .card:before { content:''; position:absolute; inset:7px; border:1px solid ${C.line};
+          border-radius:1px; pointer-events:none; opacity:.55; }
+        .card > * { position:relative; }
+        .card-paper { background:${C.paper}; color:${C.void}; }
+        .card-navy { background:${C.navy}; }
+
+        /* ---- タブ：和文はminchoのまま、字間で欧文キャップスと釣り合わせる ---- */
+        .tabbtn { background:none; border:none; color:${C.slate}; padding:12px 4px; cursor:pointer;
+          font-family:${F.body}; font-size:13px; font-weight:400; letter-spacing:.14em; position:relative; transition:color .25s; }
+        .tabbtn:hover { color:${C.ivory}; }
+        .tabbtn.on { color:${C.brass}; }
+        .tabbtn.on:after{ content:''; position:absolute; left:0; right:0; bottom:-1px; height:1px; background:${C.brass}; }
+
+        .rowline:not(:last-child){ border-bottom:1px solid ${C.lineSoft}; }
+
+        .chk { appearance:none; width:15px; height:15px; border:1px solid ${C.line}; border-radius:999px;
+          background:transparent; cursor:pointer; position:relative; transition:border-color .2s; }
+        .chk:checked{ border-color:${C.brass}; }
+        .chk:checked:after{ content:''; position:absolute; inset:3px; border-radius:999px; background:${C.brass}; }
+
         a.link{ color:${C.gold}; }
-        .hl { background:rgba(139,109,255,0.28); padding:0 .18em; border-radius:4px; }
-        ::-webkit-scrollbar{ height:6px; width:6px; } ::-webkit-scrollbar-thumb{ background:rgba(139,109,255,0.3); border-radius:6px; }
+        .hl { color:${C.gold}; border-bottom:1px solid rgba(180,104,47,.4); padding-bottom:.05em; }
+        ::-webkit-scrollbar{ height:5px; width:5px; } ::-webkit-scrollbar-thumb{ background:rgba(180,104,47,0.3); border-radius:0; }
+
+        /* ---- Orbit Frames 4種のみ：縦楕円・横楕円・アーチ・二重枠 ---- */
+        .sparkle { display:inline-block; color:${C.brass}; }
+        .dot-ember { display:inline-block; border-radius:999px; background:${C.brass}; }
+        .orbit { position:absolute; border:1px solid ${C.line}; border-radius:50%; pointer-events:none; }
       `}</style>
+      <div className="grain" aria-hidden />
+
+      {/* ===== BRAND HEADER ===== */}
+      <div style={{ maxWidth: 1120, margin: "0 auto", padding: "20px 22px 0", display: "flex", alignItems: "center", gap: 9 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden style={{ flexShrink: 0 }}>
+          <circle cx="12" cy="12" r="8.4" fill="none" stroke={C.gold} strokeWidth="1" opacity="0.8" />
+          <ellipse cx="12" cy="12" rx="10.4" ry="5.4" fill="none" stroke={C.gold} strokeWidth="0.9" opacity="0.55" transform="rotate(-16 12 12)" />
+          <circle cx="12" cy="12" r="2.6" fill={C.brass} />
+        </svg>
+        <span className="eyebrow" style={{ fontSize: 11.5, letterSpacing: ".3em" }}>ASTROLABE</span>
+      </div>
 
       {/* ===== HERO ===== */}
       {view === "input" && (<>
-      <header style={{ maxWidth: 1120, margin: "0 auto", padding: "clamp(40px,7vw,84px) 22px 8px" }}>
-        <div style={{ fontSize: 12, letterSpacing: ".3em", color: C.brass, textTransform: "uppercase", fontWeight: 600, marginBottom: 16 }}>星を、読む</div>
-        <h1 style={{ fontFamily: "'Outfit', sans-serif", fontWeight: 700, fontSize: "clamp(52px,11vw,116px)", lineHeight: .95, margin: 0, letterSpacing: "-.01em", color: "#efeaff", background: "linear-gradient(120deg, #ffffff 20%, #b6a0ff 60%, #8b6dff 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", backgroundClip: "text" }}>
+      <header style={{ position: "relative", maxWidth: 1120, margin: "0 auto", padding: "clamp(56px,9vw,104px) 22px clamp(24px,4vw,40px)", textAlign: "center", overflow: "hidden" }}>
+        {/* Orbit Frames：縦楕円＋横楕円＋惑星点（design systemのHERO構成そのもの） */}
+        <div style={{ position: "relative", height: 132, display: "flex", alignItems: "center", justifyContent: "center", margin: "0 auto" }} aria-hidden>
+          <div className="orbit" style={{ width: 210, height: 122, top: 6, left: "50%", transform: "translateX(-50%)" }} />
+          <div className="orbit" style={{ width: 138, height: 138, top: -2, left: "50%", transform: "translateX(-50%)" }} />
+          <div className="dot-ember" style={{ width: 34, height: 34 }} />
+        </div>
+
+        <div className="eyebrow-jp" style={{ marginTop: 28 }}>星 を 、 読 む</div>
+        <h1 className="disp" style={{ fontSize: "clamp(36px,7.2vw,72px)", lineHeight: 1.15, margin: "18px 0 0", color: C.ivory }}>
           Astrolabe
         </h1>
-        <p style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: "clamp(15px,2.4vw,19px)", color: C.slate, marginTop: 18, maxWidth: 560, lineHeight: 2, fontWeight: 400 }}>
-          生まれた瞬間の空を、一枚の図に。<br />太陽・月・上昇星座から惑星の配置、これからの運勢、ラッキーな土地まで。あなたの出生図を描き、その読み解き方まで案内します。
+        <p style={{ fontFamily: F.head, fontSize: "clamp(13.5px,1.9vw,16px)", color: C.slate, margin: "22px auto 0", maxWidth: 460, lineHeight: 2.4, fontWeight: 400, letterSpacing: ".1em" }}>
+          生まれた瞬間の空を、一枚の図に。<br />太陽・月・上昇星座から惑星の配置、<br />これからの運勢、ラッキーな土地まで。
         </p>
       </header>
 
@@ -836,6 +945,12 @@ function Result({ data, tab, setTab, outRef }) {
   const elTotal = Object.values(elCount).reduce((a, b) => a + b, 0) || 1;
   const domEl = Object.entries(elCount).sort((a, b) => b[1] - a[1])[0][0];
 
+  // quality balance（活動・不動・柔軟）
+  const qCount = { 活動: 0, 不動: 0, 柔軟: 0 };
+  bodyList.filter(b => ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "ASC"].includes(b.k))
+    .forEach(b => { qCount[b.sign.q]++; });
+  const qTotal = Object.values(qCount).reduce((a, b) => a + b, 0) || 1;
+
   const big3 = ["Sun", "Moon", "ASC"].filter(k => chart[k] !== undefined).map(k => bodyList.find(b => b.k === k));
   const sunB = bodyList.find(b => b.k === "Sun");
   const moonB = bodyList.find(b => b.k === "Moon");
@@ -843,6 +958,21 @@ function Result({ data, tab, setTab, outRef }) {
   const mcB = bodyList.find(b => b.k === "MC");
   const BIG3_DESC = { Sun: SUN_DESC, Moon: MOON_DESC, ASC: ASC_DESC };
   const BIG3_LABEL = { Sun: "太陽 = あなたの芯", Moon: "月 = 心・素の自分", ASC: "上昇 = 第一印象" };
+
+  // 天体1つぶんの説明文（サイン一覧・ハウス一覧で共有）
+  const bodyDesc = (b) => {
+    const isBig = b.k === "Sun" || b.k === "Moon" || b.k === "ASC";
+    const SIGN_TBL = { Mercury: MERCURY_SIGN, Venus: VENUS_SIGN, Mars: MARS_SIGN };
+    if (isBig) return BIG3_DESC[b.k][b.si];
+    if (SIGN_TBL[b.k]) return SIGN_TBL[b.k][b.si];
+    if (b.k === "Jupiter") return `のびのびできて恵まれるのは「${JUP_LUCK[b.si]}」。${b.house ? `特に『${HOUSE_PLAIN[b.house - 1]}』の場面で運が開けます。` : ""}`;
+    if (b.k === "Saturn") return `努力を通じて「${SATURN_SIGN[b.si]}」が身につく時期を持って生まれています。${b.house ? `おもに『${HOUSE_PLAIN[b.house - 1]}』の場面が舞台。` : ""}`;
+    return `同じ世代で共通する星です。${PLAIN_PLANET[b.k]}。${b.house ? `あなたの人生では『${HOUSE_PLAIN[b.house - 1]}』の場面に関わります。` : ""}`;
+  };
+
+  const [showGuide, setShowGuide] = useState(false);
+  const [chartSub, setChartSub] = useState("sign");
+  const [expandK, setExpandK] = useState(null);
 
   // --- SNS share ---
   const [copied, setCopied] = useState(false);
@@ -858,13 +988,29 @@ function Result({ data, tab, setTab, outRef }) {
 
   return (
     <section ref={outRef} style={{ padding: "18px 0 0" }}>
-      <div className="rise" style={{ display: "flex", alignItems: "baseline", gap: 14, flexWrap: "wrap", marginBottom: 6 }}>
-        <h2 style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontWeight: 700, fontSize: "clamp(24px,4vw,34px)", margin: 0 }}>
-          {data.name ? `${data.name}さんの出生図` : "あなたの出生図"}
-        </h2>
-        <span style={{ color: C.slate, fontSize: 13, letterSpacing: ".05em" }}>
-          {data.dateStr}　{data.timeStr}　{data.city}
-        </span>
+      <div className="rise" style={{ textAlign: "center", marginBottom: 26 }}>
+        <div className="eyebrow" style={{ fontSize: 9.5, letterSpacing: ".4em", marginBottom: 14 }}>Natal Chart</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+          <h2 style={{ fontFamily: F.head, fontWeight: 500, fontSize: "clamp(21px,3.6vw,31px)", margin: 0, letterSpacing: ".16em", color: C.ivory }}>
+            {data.name ? `${data.name}さんの出生図` : "あなたの出生図"}
+          </h2>
+          <button onClick={() => setShowGuide(true)} aria-label="読み方のコツを見る" title="読み方のコツ"
+            style={{ width: 24, height: 24, flexShrink: 0, borderRadius: "50%", border: `1px solid ${C.line}`, background: "transparent",
+              color: C.gold, fontFamily: F.util, fontSize: 12, lineHeight: 1, cursor: "pointer", display: "inline-flex",
+              alignItems: "center", justifyContent: "center", transition: "border-color .25s, color .25s" }}
+            onMouseEnter={e => { e.currentTarget.style.borderColor = C.brass; e.currentTarget.style.color = C.brass; }}
+            onMouseLeave={e => { e.currentTarget.style.borderColor = C.line; e.currentTarget.style.color = C.gold; }}>
+            ?
+          </button>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, margin: "14px 0 12px" }}>
+          <span aria-hidden style={{ display: "block", width: 26, height: 1, background: C.line }} />
+          <Sparkle size={8} />
+          <span aria-hidden style={{ display: "block", width: 26, height: 1, background: C.line }} />
+        </div>
+        <div style={{ color: C.slate, fontSize: 11, letterSpacing: ".2em" }}>
+          {data.dateStr}　/　{data.timeStr}　/　{data.city}
+        </div>
       </div>
 
       <div style={{ display: "grid", gap: 26, gridTemplateColumns: "minmax(0,1fr)", alignItems: "start" }} className="grid-2">
@@ -890,7 +1036,7 @@ function Result({ data, tab, setTab, outRef }) {
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
                     <span style={{ fontSize: 18, color: C.gold }}>{PMAP[focusP].g}</span>
-                    <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, fontWeight: 600 }}>{PMAP[focusP].jp}</span>
+                    <span style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600 }}>{PMAP[focusP].jp}</span>
                     <span style={{ fontSize: 11.5, color: C.slate }}>＝ {PLAIN_PLANET[focusP]}</span>
                     <span style={{ marginLeft: "auto", fontSize: 11, color: C.slate }}>タップで解除</span>
                   </div>
@@ -901,12 +1047,12 @@ function Result({ data, tab, setTab, outRef }) {
                         const other = a.a === focusP ? a.b : a.a;
                         const harmWord = a.asp.harm === "soft" ? "調和・得意" : a.asp.harm === "hard" ? "緊張・課題" : "合・強調";
                         return (
-                          <div key={i} style={{ padding: "9px 11px", background: "rgba(16,13,46,.7)", border: `1px solid ${C.line}`, borderRadius: 11 }}>
+                          <div key={i} style={{ padding: "9px 11px", background: "rgba(25,25,25,.7)", border: `1px solid ${C.line}`, borderRadius: 2 }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 3 }}>
                               <span style={{ color: a.asp.col, fontSize: 10 }}>●</span>
                               <span style={{ fontSize: 12.5 }}><b style={{ color: C.gold }}>{PMAP[other].g} {PMAP[other].jp}</b> と {harmWord}<span style={{ color: C.slate, fontSize: 11 }}>（{a.asp.name}）</span></span>
                             </div>
-                            <div style={{ fontSize: 12.5, color: "#c8c5bc", lineHeight: 1.75, paddingLeft: 17 }}>{pairText(focusP, other, a.asp.harm)}</div>
+                            <div style={{ fontSize: 12.5, color: C.slate, lineHeight: 1.75, paddingLeft: 17 }}>{pairText(focusP, other, a.asp.harm)}</div>
                           </div>
                         );
                       })}
@@ -915,60 +1061,61 @@ function Result({ data, tab, setTab, outRef }) {
               );
             })()}
           </div>
+
+          {/* theme summary（性格・才能タブのみ） */}
+          {tab === "chart" && (
+            <div style={{ borderTop: `1px solid ${C.line}`, marginTop: 14, paddingTop: 18 }}>
+              <div className="eyebrow-jp" style={{ marginBottom: 10 }}>あ な た の テ ー マ</div>
+              <p style={{ fontFamily: F.head, fontSize: "clamp(15px,2.2vw,17px)", lineHeight: 1.9, margin: "0 0 10px", color: C.ivory, fontWeight: 500 }}>
+                {sunB && <span style={{ color: C.gold }}>{SIGN_TRAIT[sunB.si]}</span>}で、自分らしさを育てる人。
+              </p>
+              <p style={{ fontSize: 13.5, color: C.slate, lineHeight: 2, margin: 0 }}>
+                {sunB && <>あなたの芯には{sunB.sign.jp}の「{SIGN_TRAIT[sunB.si]}」性質があります。</>}
+                {moonB && <>心はもともと{moonB.sign.jp}のように「{SIGN_TRAIT[moonB.si]}」動き、</>}
+                {ascB
+                  ? <>まわりには{ascB.sign.jp}の雰囲気で映っています。</>
+                  : <>（出生時刻を入れると「まわりからの見え方＝上昇星座」も分かります）</>}
+                もし今、少しモヤモヤしているとしても、それはあなたのこの性質が、そう感じさせているだけかもしれません。
+              </p>
+            </div>
+          )}
         </div>
 
         {/* READING */}
         <div className="fadein" style={{ animationDelay: ".15s" }}>
-          <div style={{ position: "sticky", top: 0, zIndex: 30, display: "flex", gap: 20, overflowX: "auto", WebkitOverflowScrolling: "touch", borderBottom: `1px solid ${C.line}`, marginBottom: 20, paddingTop: 10, background: "rgba(19,16,51,0.92)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
-            {[["chart", "性格・才能"], ["transit", "運勢の流れ"], ["places", "ラッキーな土地"], ["guide", "読み方のコツ"]].map(([k, t]) => (
+          <div style={{ position: "sticky", top: 0, zIndex: 30, display: "flex", gap: 26, overflowX: "auto", WebkitOverflowScrolling: "touch", borderBottom: `1px solid ${C.line}`, marginBottom: 22, paddingTop: 10, background: "rgba(12,11,10,0.92)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }}>
+            {[["chart", "性格・才能"], ["transit", "運勢の流れ"], ["places", "ラッキーな土地"]].map(([k, t]) => (
               <button key={k} className={"tabbtn" + (tab === k ? " on" : "")} style={{ flexShrink: 0, whiteSpace: "nowrap" }} onClick={() => setTab(k)}>{t}</button>
             ))}
           </div>
 
           {tab === "chart" ? (
             <div>
-              {/* plain summary */}
-              <div className="card" style={{ padding: "20px 20px 22px", borderColor: C.brass + "66", marginBottom: 24, background: "linear-gradient(180deg, rgba(62,50,128,0.62), rgba(30,24,72,0.55))" }}>
-                <div style={{ fontSize: 11, letterSpacing: ".18em", color: C.brass, textTransform: "uppercase", marginBottom: 12 }}>あなたという人</div>
-                <p style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: "clamp(15px,2.3vw,18px)", lineHeight: 2, margin: 0 }}>
-                  {sunB && <>あなたの芯には<span style={{ color: C.gold }}>{sunB.sign.jp}</span>の「{SIGN_TRAIT[sunB.si]}」性質があります。</>}
-                  {moonB && <>心はもともと<span style={{ color: C.gold }}>{moonB.sign.jp}</span>のように「{SIGN_TRAIT[moonB.si]}」動き、</>}
-                  {ascB
-                    ? <>まわりには<span style={{ color: C.gold }}>{ascB.sign.jp}</span>の雰囲気で映っています。</>
-                    : <>（出生時刻を入れると「まわりからの見え方＝上昇星座」も分かります）</>}
-                  <br />もし今、少しモヤモヤしているとしても、それはあなたのこの性質が、そう感じさせているだけかもしれません。読みながら、ゆっくり自分を確かめてみてください。
-                </p>
-              </div>
-
-              {/* big 3 detail */}
-              <div className="lbl" style={{ marginBottom: 10 }}>まず見るべき3つ（ビッグ3）</div>
-              <div style={{ display: "grid", gap: 12, marginBottom: 30 }}>
-                {big3.map(b => (
-                  <div key={b.k} className="card" style={{ padding: "16px 18px", borderColor: C.brass + "44", display: "grid", gridTemplateColumns: "auto 1fr", gap: 16, alignItems: "center" }}>
-                    <div style={{ textAlign: "center", minWidth: 58 }}>
-                      <div style={{ fontSize: 34, color: C.gold, lineHeight: 1 }}>{b.sign.g}</div>
-                      <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, marginTop: 4 }}>{b.sign.jp}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: 11, letterSpacing: ".1em", color: C.brass, marginBottom: 6 }}>{BIG3_LABEL[b.k]}</div>
-                      <div style={{ fontSize: 14, color: "#d3d0c7", lineHeight: 1.9 }}>{BIG3_DESC[b.k][b.si]}</div>
-                    </div>
+              {/* 太陽星座 feature card */}
+              {sunB && (
+                <div className="card card-navy" style={{ padding: "22px 24px 24px", marginBottom: 22 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                    <span style={{ fontSize: 20, color: C.brass }}>☉</span>
+                    <span className="eyebrow" style={{ fontSize: 10, letterSpacing: ".3em", color: C.paperDim }}>太 陽 星 座</span>
                   </div>
-                ))}
-              </div>
+                  <div style={{ fontFamily: F.head, fontSize: 26, fontWeight: 600, color: C.ivory }}>{sunB.sign.jp}</div>
+                  <div className="num" style={{ fontSize: 11, letterSpacing: ".28em", color: C.gold, margin: "4px 0 12px" }}>{sunB.sign.en}</div>
+                  <p style={{ fontSize: 13.5, color: C.paperDim, lineHeight: 1.9, margin: 0 }}>{SUN_DESC[sunB.si]}</p>
+                </div>
+              )}
 
               {/* practical, actionable hints */}
               {sunB && (
-                <div style={{ marginBottom: 30 }}>
+                <div style={{ marginBottom: 26 }}>
                   <div className="lbl" style={{ marginBottom: 10 }}>あなたへのヒント（性格から見た生かし方）</div>
                   <div style={{ display: "grid", gap: 12 }}>
                     <div className="card" style={{ padding: "16px 18px", borderLeft: `2px solid ${C.gold}` }}>
-                      <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, fontWeight: 600, color: C.gold, marginBottom: 6 }}>強み・プラスになること</div>
-                      <div style={{ fontSize: 14, color: "#d3d0c7", lineHeight: 1.9 }}>{STRENGTH_SIGN[sunB.si]}</div>
+                      <div style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600, color: C.gold, marginBottom: 6 }}>強み・プラスになること</div>
+                      <div style={{ fontSize: 14, color: C.slate, lineHeight: 1.9 }}>{STRENGTH_SIGN[sunB.si]}</div>
                     </div>
                     <div className="card" style={{ padding: "16px 18px", borderLeft: `2px solid ${C.teal}` }}>
-                      <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, fontWeight: 600, color: C.teal, marginBottom: 6 }}>向いてる仕事・働き方（苦になりにくいこと）</div>
-                      <div style={{ fontSize: 14, color: "#d3d0c7", lineHeight: 1.9 }}>
+                      <div style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600, color: C.teal, marginBottom: 6 }}>向いてる仕事・働き方（苦になりにくいこと）</div>
+                      <div style={{ fontSize: 14, color: C.slate, lineHeight: 1.9 }}>
                         {WORK_SIGN[sunB.si]}
                         {mcB && <><br /><span style={{ color: C.slate, fontSize: 13 }}>社会での見せ方（MC＝{mcB.sign.jp}）は「{SIGN_TRAIT[mcB.si]}」。この雰囲気を前に出すと、外向きの強みになります。</span></>}
                       </div>
@@ -977,8 +1124,8 @@ function Result({ data, tab, setTab, outRef }) {
                       const jup = bodyList.find(b => b.k === "Jupiter");
                       return jup ? (
                         <div className="card" style={{ padding: "16px 18px", borderLeft: `2px solid ${C.brass}` }}>
-                          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, fontWeight: 600, color: C.brass, marginBottom: 6 }}>運気が上がる・始めるといいこと</div>
-                          <div style={{ fontSize: 14, color: "#d3d0c7", lineHeight: 1.9 }}>
+                          <div style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600, color: C.brass, marginBottom: 6 }}>運気が上がる・始めるといいこと</div>
+                          <div style={{ fontSize: 14, color: C.slate, lineHeight: 1.9 }}>
                             幸運の星（木星）が示すのは<span style={{ color: C.gold }}>「{JUP_LUCK[jup.si]}」</span>。ここに関わることを始めると運が開けやすいタイプです。
                             {jup.house && <><br /><span style={{ color: C.slate, fontSize: 13 }}>具体的には——{HOUSE_LUCK[jup.house - 1]}</span></>}
                           </div>
@@ -989,96 +1136,183 @@ function Result({ data, tab, setTab, outRef }) {
                 </div>
               )}
 
-              {/* all planets, plain */}
-              <div className="lbl" style={{ marginBottom: 4 }}>10の星が教えてくれること</div>
-              <p style={{ fontSize: 12.5, color: C.slate, margin: "0 0 12px", lineHeight: 1.8 }}>
-                星ごとに「何を表すか」→「あなたの場合」の順に読めます。<span style={{ color: C.brass }}>金色＝特に大事な星</span>。
-              </p>
-              <div style={{ display: "grid", gap: 10 }}>
-                {bodyList.filter(b => b.k !== "MC").map(b => {
-                  const isBig = b.k === "Sun" || b.k === "Moon" || b.k === "ASC";
-                  const SIGN_TBL = { Mercury: MERCURY_SIGN, Venus: VENUS_SIGN, Mars: MARS_SIGN };
-                  let desc;
-                  if (isBig) desc = BIG3_DESC[b.k][b.si];
-                  else if (SIGN_TBL[b.k]) desc = SIGN_TBL[b.k][b.si];
-                  else if (b.k === "Jupiter") desc = `のびのびできて恵まれるのは「${JUP_LUCK[b.si]}」。${b.house ? `特に『${HOUSE_PLAIN[b.house - 1]}』の場面で運が開けます。` : ""}`;
-                  else if (b.k === "Saturn") desc = `努力を通じて「${SATURN_SIGN[b.si]}」が身につく時期を持って生まれています。${b.house ? `おもに『${HOUSE_PLAIN[b.house - 1]}』の場面が舞台。` : ""}`;
-                  else desc = `同じ世代で共通する星です。${PLAIN_PLANET[b.k]}。${b.house ? `あなたの人生では『${HOUSE_PLAIN[b.house - 1]}』の場面に関わります。` : ""}`;
-                  const accent = (b.grp === "light" || b.grp === "angle") ? C.gold : C.brass;
-                  return (
-                    <div key={b.k} className="card" style={{ padding: "14px 16px", borderLeft: `2px solid ${accent}` }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                        <span style={{ fontSize: 19, color: accent, width: 22, textAlign: "center" }}>{b.g}</span>
-                        <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 16, fontWeight: 600 }}>{b.jp}</span>
-                        <span style={{ fontSize: 12.5, color: C.slate }}>＝ {PLAIN_PLANET[b.k]}</span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "baseline", gap: 8, margin: "9px 0 6px" }}>
-                        <span style={{ color: C.gold, fontSize: 15 }}>{b.sign.g} {b.sign.jp}</span>
-                        <span style={{ fontSize: 11, color: C.slate }}>{fmtDeg(b.lon)}</span>
-                        {b.house && <span style={{ fontSize: 11, color: C.brass, border: `1px solid ${C.line}`, borderRadius: 8, padding: "1px 7px" }}>{HOUSE_PLAIN[b.house - 1]}</span>}
-                      </div>
-                      <div style={{ fontSize: 13.5, color: "#c8c5bc", lineHeight: 1.85 }}>{desc}</div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* element balance, plain */}
-              <div className="lbl" style={{ margin: "30px 0 4px" }}>気質のバランス（火・地・風・水）</div>
-              <p style={{ fontSize: 12.5, color: C.slate, margin: "0 0 10px", lineHeight: 1.8 }}>
-                星がどの“気質”に多く集まるか。多い＝得意な回路、少ない＝意識して育てたいところ。
-              </p>
-              <div style={{ display: "flex", gap: 8 }}>
-                {Object.entries(elCount).map(([el, n]) => (
-                  <div key={el} style={{ flex: 1 }}>
-                    <div style={{ height: 70, background: "rgba(14,11,42,.55)", borderRadius: 8, border: `1px solid ${C.line}`, display: "flex", alignItems: "flex-end", overflow: "hidden" }}>
-                      <div style={{ width: "100%", height: `${(n / elTotal) * 100}%`, background: ELEMENTS[el].c, opacity: .85, transition: "height .8s ease" }} />
-                    </div>
-                    <div style={{ textAlign: "center", marginTop: 6, fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15 }}>{el}<span style={{ color: C.slate, fontSize: 12, marginLeft: 4 }}>{n}</span></div>
-                  </div>
+              {/* サイン / ハウス / アスペクト */}
+              <div style={{ display: "flex", gap: 20, borderBottom: `1px solid ${C.line}`, marginBottom: 16 }}>
+                {[["sign", "サイン"], ["house", "ハウス"], ["aspect", "アスペクト"]].map(([k, t]) => (
+                  <button key={k} className={"tabbtn" + (chartSub === k ? " on" : "")} onClick={() => { setChartSub(k); setExpandK(null); }}>{t}</button>
                 ))}
               </div>
-              <p style={{ fontSize: 13, color: "#c8c5bc", marginTop: 10, lineHeight: 1.85 }}>
-                いちばん多いのは<span style={{ color: C.gold }}>{domEl}</span> — {ELEMENTS[domEl].d}のが得意な人です。
-              </p>
 
-              {/* aspects, plain */}
-              <div className="lbl" style={{ margin: "30px 0 4px" }}>星どうしの相性（アスペクト）</div>
-              <p style={{ fontSize: 12.5, color: C.slate, margin: "0 0 12px", lineHeight: 1.8 }}>
-                性格の“力学”。<span style={{ color: C.teal }}>青＝自然に活かせる得意</span>／<span style={{ color: C.rose }}>赤＝ぶつかるけど伸びしろ</span>／<span style={{ color: C.gold }}>金＝重なって強く出る</span>。
-              </p>
-              {aspects.length === 0 ? (
-                <p style={{ fontSize: 13, color: C.slate }}>目立った相性線はありませんでした。</p>
-              ) : (
-                <div style={{ display: "grid", gap: 8 }}>
-                  {aspects.slice(0, 10).map((a, i) => {
-                    const plain = a.asp.harm === "focus" ? "この2つの力が重なって、強く出ます"
-                      : a.asp.harm === "soft" ? "相性がよく、自然に活かせる“得意”な組み合わせ"
-                        : "ぶつかりやすいけれど、乗りこえると成長する“のびしろ”";
+              {chartSub === "sign" && (
+                <div style={{ display: "grid", gap: 8, marginBottom: 30 }}>
+                  {bodyList.filter(b => b.k !== "MC").map(b => {
+                    const open = expandK === b.k;
                     return (
-                      <div key={i} className="card" style={{ padding: "12px 14px", borderLeft: `2px solid ${a.asp.col}` }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
-                          <span style={{ color: C.gold, fontSize: 14 }}>{PMAP[a.a].g} {PMAP[a.a].jp}</span>
-                          <span style={{ color: C.slate, fontSize: 12 }}>×</span>
-                          <span style={{ color: C.gold, fontSize: 14 }}>{PMAP[a.b].g} {PMAP[a.b].jp}</span>
-                          <span style={{ fontSize: 10.5, color: C.slate, marginLeft: "auto" }}>{a.asp.name}</span>
-                        </div>
-                        <div style={{ fontSize: 13, color: "#c8c5bc", lineHeight: 1.75 }}>{plain}</div>
+                      <div key={b.k} className="card card-paper">
+                        <button onClick={() => setExpandK(open ? null : b.k)}
+                          style={{ width: "100%", background: "none", border: "none", cursor: "pointer", padding: "13px 16px",
+                            display: "flex", alignItems: "center", gap: 12, fontFamily: "inherit", textAlign: "left" }}>
+                          <span style={{ fontSize: 18, color: C.brassDim, width: 22, textAlign: "center", flexShrink: 0 }}>{b.g}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600 }}>
+                              {b.jp} <span style={{ fontWeight: 400, fontSize: 12.5, opacity: .75 }}>{PT_SHORT[b.k]}</span>
+                            </div>
+                            <div style={{ fontSize: 11.5, opacity: .65, marginTop: 2 }}>{b.dom}</div>
+                          </span>
+                          <span className="num" style={{ fontSize: 12, opacity: .7, flexShrink: 0 }}>{b.sign.g} {b.sign.jp}</span>
+                          <span aria-hidden style={{ flexShrink: 0, opacity: .55, transform: open ? "rotate(90deg)" : "none", transition: "transform .2s" }}>›</span>
+                        </button>
+                        {open && (
+                          <div style={{ padding: "0 16px 15px", fontSize: 13, lineHeight: 1.85, opacity: .82, borderTop: "1px solid rgba(42,36,28,.14)", paddingTop: 12 }}>
+                            {bodyDesc(b)}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
                 </div>
               )}
+
+              {chartSub === "house" && (
+                <div style={{ marginBottom: 30 }}>
+                  {!hasTime ? (
+                    <div className="card" style={{ padding: "18px 20px" }}>
+                      <div style={{ fontFamily: F.head, fontSize: 15, color: C.gold, marginBottom: 8 }}>出生時刻が必要です</div>
+                      <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.85 }}>ハウス（人生の舞台）は出生時刻がないと計算できません。入力に戻って時刻を入れてみてください。</div>
+                    </div>
+                  ) : (
+                    <div style={{ display: "grid", gap: 8 }}>
+                      {bodyList.filter(b => b.k !== "MC" && b.house).sort((a, b) => a.house - b.house).map(b => {
+                        const open = expandK === b.k;
+                        return (
+                          <div key={b.k} className="card card-paper">
+                            <button onClick={() => setExpandK(open ? null : b.k)}
+                              style={{ width: "100%", background: "none", border: "none", cursor: "pointer", padding: "13px 16px",
+                                display: "flex", alignItems: "center", gap: 12, fontFamily: "inherit", textAlign: "left" }}>
+                              <span className="num" style={{ fontSize: 13, color: C.brassDim, width: 22, textAlign: "center", flexShrink: 0 }}>{b.house}</span>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <div style={{ fontFamily: F.head, fontSize: 15, fontWeight: 600 }}>
+                                  {b.g} {b.jp} <span style={{ fontWeight: 400, fontSize: 12.5, opacity: .75 }}>第{b.house}ハウス</span>
+                                </div>
+                                <div style={{ fontSize: 11.5, opacity: .65, marginTop: 2 }}>{HOUSE_PLAIN[b.house - 1]}</div>
+                              </span>
+                              <span aria-hidden style={{ flexShrink: 0, opacity: .55, transform: open ? "rotate(90deg)" : "none", transition: "transform .2s" }}>›</span>
+                            </button>
+                            {open && (
+                              <div style={{ padding: "0 16px 15px", fontSize: 13, lineHeight: 1.85, opacity: .82, borderTop: "1px solid rgba(42,36,28,.14)", paddingTop: 12 }}>
+                                {bodyDesc(b)}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {chartSub === "aspect" && (
+                <div style={{ marginBottom: 30 }}>
+                  <p style={{ fontSize: 12.5, color: C.slate, margin: "0 0 12px", lineHeight: 1.8 }}>
+                    性格の“力学”。<span style={{ color: C.teal }}>青＝自然に活かせる得意</span>／<span style={{ color: C.rose }}>赤＝ぶつかるけど伸びしろ</span>／<span style={{ color: C.gold }}>金＝重なって強く出る</span>。
+                  </p>
+                  {aspects.length === 0 ? (
+                    <p style={{ fontSize: 13, color: C.slate }}>目立った相性線はありませんでした。</p>
+                  ) : (
+                    <div style={{ display: "grid", gap: 8 }}>
+                      {aspects.slice(0, 10).map((a, i) => {
+                        const plain = a.asp.harm === "focus" ? "この2つの力が重なって、強く出ます"
+                          : a.asp.harm === "soft" ? "相性がよく、自然に活かせる“得意”な組み合わせ"
+                            : "ぶつかりやすいけれど、乗りこえると成長する“のびしろ”";
+                        return (
+                          <div key={i} className="card" style={{ padding: "12px 14px", borderLeft: `2px solid ${a.asp.col}` }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
+                              <span style={{ color: C.gold, fontSize: 14 }}>{PMAP[a.a].g} {PMAP[a.a].jp}</span>
+                              <span style={{ color: C.slate, fontSize: 12 }}>×</span>
+                              <span style={{ color: C.gold, fontSize: 14 }}>{PMAP[a.b].g} {PMAP[a.b].jp}</span>
+                              <span style={{ fontSize: 10.5, color: C.slate, marginLeft: "auto" }}>{a.asp.name}</span>
+                            </div>
+                            <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.75 }}>{plain}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* element balance — 円バッジ */}
+              <div className="lbl" style={{ marginBottom: 10 }}>エレメントのバランス</div>
+              <div style={{ display: "flex", gap: 12, marginBottom: 22, flexWrap: "wrap" }}>
+                {Object.entries(elCount).map(([el, n]) => (
+                  <div key={el} style={{ textAlign: "center" }}>
+                    <div style={{ width: 58, height: 58, borderRadius: "50%", border: `1.5px solid ${ELEMENTS[el].c}`,
+                      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+                      <span style={{ fontFamily: F.head, fontSize: 15, color: C.ivory }}>{el}</span>
+                    </div>
+                    <div className="num" style={{ marginTop: 6, fontSize: 12, color: C.slate }}>{Math.round((n / elTotal) * 100)}%</div>
+                  </div>
+                ))}
+              </div>
+              <p style={{ fontSize: 13, color: C.slate, marginTop: -8, marginBottom: 28, lineHeight: 1.85 }}>
+                いちばん多いのは<span style={{ color: C.gold }}>{domEl}</span> — {ELEMENTS[domEl].d}のが得意な人です。
+              </p>
+
+              {/* quality balance — バー */}
+              <div className="lbl" style={{ marginBottom: 10 }}>4つの性質のバランス</div>
+              <div style={{ display: "grid", gap: 12, marginBottom: 28 }}>
+                {[["活動", "動き出す力"], ["不動", "続けて深める力"], ["柔軟", "変化に合わせる力"]].map(([q, d]) => {
+                  const pct = Math.round((qCount[q] / qTotal) * 100);
+                  return (
+                    <div key={q}>
+                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: C.slate, marginBottom: 5 }}>
+                        <span>{q}（{d}）</span><span className="num">{pct}%</span>
+                      </div>
+                      <div style={{ height: 6, background: "rgba(227,214,190,.1)", borderRadius: 0, overflow: "hidden" }}>
+                        <div style={{ width: `${pct}%`, height: "100%", background: C.gold, transition: "width .8s ease" }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* house glossary */}
+              <div className="lbl" style={{ marginBottom: 10 }}>ハウスのテーマ</div>
+              <div style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
+                {HOUSES.map((h, i) => (
+                  <div key={i} className="card card-paper" style={{ padding: "9px 14px", display: "flex", alignItems: "center", gap: 10 }}>
+                    <span className="num" style={{ fontSize: 12, color: C.brassDim, width: 16 }}>{i + 1}</span>
+                    <span style={{ fontSize: 12.5, lineHeight: 1.6 }}>{h}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           ) : tab === "transit" ? (
             <TransitView natal={chart} name={data.name} />
-          ) : tab === "places" ? (
-            <PlacesView natal={chart} birth={data.birth} hasTime={hasTime} name={data.name} />
           ) : (
-            <ReadingGuide hasTime={hasTime} />
+            <PlacesView natal={chart} birth={data.birth} hasTime={hasTime} name={data.name} />
           )}
         </div>
       </div>
+
+      {/* 読み方のコツ：タブではなくヘルプのポップアップ */}
+      {showGuide && (
+        <div role="dialog" aria-modal="true" aria-label="読み方のコツ" onClick={() => setShowGuide(false)}
+          style={{ position: "fixed", inset: 0, zIndex: 100, background: "rgba(12,11,10,0.86)", backdropFilter: "blur(3px)",
+            display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "6vh 18px", overflowY: "auto" }}>
+          <div className="card fadein" onClick={e => e.stopPropagation()}
+            style={{ position: "relative", maxWidth: 780, width: "100%", padding: "clamp(22px,4vw,40px)", margin: "0 auto" }}>
+            <button onClick={() => setShowGuide(false)} aria-label="閉じる"
+              style={{ position: "absolute", top: 16, right: 16, width: 30, height: 30, borderRadius: "50%",
+                border: `1px solid ${C.line}`, background: "transparent", color: C.slate, fontFamily: F.util, fontSize: 15,
+                cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              ×
+            </button>
+            <div className="eyebrow" style={{ fontSize: 9.5, letterSpacing: ".4em", marginBottom: 16 }}>How to read</div>
+            <ReadingGuide hasTime={hasTime} />
+          </div>
+        </div>
+      )}
 
       {/* share */}
       <div style={{ marginTop: 34, paddingTop: 24, borderTop: `1px solid ${C.line}`, textAlign: "center" }}>
@@ -1107,21 +1341,16 @@ function Wheel({ geo, chart, aspects, hasTime, focus, setFocus }) {
 
   return (
     <svg viewBox="0 0 600 600" style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="出生図">
-      <defs>
-        <radialGradient id="sky" cx="50%" cy="42%" r="60%">
-          <stop offset="0%" stopColor="#2c2270" /><stop offset="70%" stopColor="#16123e" /><stop offset="100%" stopColor="#0a0820" />
-        </radialGradient>
-      </defs>
-      <circle cx={cx} cy={cy} r={rZodOut + 4} fill="url(#sky)" onClick={() => setFocus && setFocus(null)} style={{ cursor: focus ? "pointer" : "default" }} />
-      {/* faint stars */}
+      <circle cx={cx} cy={cy} r={rZodOut + 4} fill={C.ink} onClick={() => setFocus && setFocus(null)} style={{ cursor: focus ? "pointer" : "default" }} />
+      {/* faint stars（惑星以外はベタ塗りにしない＝暗地の文字色を薄く散らすだけ） */}
       {Array.from({ length: 60 }).map((_, i) => {
         const a = (i * 137.5) % 360, rr = 40 + ((i * 53) % (rZodOut - 40));
         const x = cx + rr * cosd(a), y = cy - rr * sind(a);
-        return <circle key={i} cx={x} cy={y} r={(i % 5 === 0) ? 1.3 : 0.7} fill="#dfe6ff" opacity={0.12 + (i % 4) * 0.05} />;
+        return <circle key={i} cx={x} cy={y} r={(i % 5 === 0) ? 1.3 : 0.7} fill={C.ivory} opacity={0.1 + (i % 4) * 0.04} />;
       })}
 
       {ring(rZodOut)}{ring(rZodIn)}{ring(rHouse)}
-      <circle className="draw" cx={cx} cy={cy} r={rZodOut} fill="none" stroke={C.brass} strokeWidth="1.4" opacity="0.7" pathLength="1" />
+      <circle className="draw" cx={cx} cy={cy} r={rZodOut} fill="none" stroke={C.gold} strokeWidth="1.4" opacity="0.7" pathLength="1" />
 
       {/* zodiac 12 divisions + glyphs */}
       {SIGNS.map((s, i) => {
@@ -1144,7 +1373,7 @@ function Wheel({ geo, chart, aspects, hasTime, focus, setFocus }) {
         const [nx, ny] = toXY(lon + 15, rHouse - 22);
         return (
           <g key={"h" + h}>
-            <line x1={cx} y1={cy} x2={x2} y2={y2} stroke={isAngle ? C.brass : C.line} strokeWidth={isAngle ? 1.3 : 0.8} opacity={isAngle ? 0.75 : 0.5} strokeDasharray={isAngle ? "0" : "2 4"} />
+            <line x1={cx} y1={cy} x2={x2} y2={y2} stroke={isAngle ? C.gold : C.line} strokeWidth={isAngle ? 1.3 : 0.8} opacity={isAngle ? 0.85 : 0.5} strokeDasharray={isAngle ? "0" : "2 4"} />
             <text x={nx} y={ny} fill={C.slate} fontSize="11" textAnchor="middle" dominantBaseline="central">{h + 1}</text>
           </g>
         );
@@ -1218,7 +1447,7 @@ function TransitView({ natal, name }) {
       <div style={{ display: "flex", gap: 8, marginBottom: 18 }}>
         {[["timeline", "月ごとの流れ"], ["now", "今この瞬間"]].map(([k, t]) => (
           <button key={k} onClick={() => setMode(k)} className="btn-ghost"
-            style={{ flex: 1, justifyContent: "center", borderColor: mode === k ? C.brass : C.line, background: mode === k ? "rgba(201,169,78,0.10)" : "none", color: mode === k ? C.gold : C.slate }}>
+            style={{ flex: 1, justifyContent: "center", borderColor: mode === k ? C.brass : C.line, background: mode === k ? "rgba(224,113,42,0.10)" : "none", color: mode === k ? C.gold : C.slate }}>
             {t}
           </button>
         ))}
@@ -1290,13 +1519,13 @@ function Timeline({ natal, name, months, setMonths }) {
   return (
     <div>
       <div className="card" style={{ padding: "16px 18px", marginBottom: 16 }}>
-        <div style={{ fontSize: 13, color: "#c8c5bc", lineHeight: 1.9 }}>
+        <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.9 }}>
           これから<b style={{ color: C.gold }}>{months}ヶ月</b>の運気の流れをグラフで表示します。線が<b style={{ color: C.gold }}>上がる月ほど追い風</b>、<b style={{ color: C.rose }}>下がる月は踏ん張りどき</b>。
         </div>
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           {[6, 12, 24].map(m => (
             <button key={m} onClick={() => setMonths(m)} className="btn-ghost"
-              style={{ borderColor: months === m ? C.brass : C.line, color: months === m ? C.gold : C.slate, background: months === m ? "rgba(139,109,255,0.12)" : "none", padding: "7px 14px" }}>
+              style={{ borderColor: months === m ? C.brass : C.line, color: months === m ? C.gold : C.slate, background: months === m ? "rgba(224,113,42,0.10)" : "none", padding: "7px 14px" }}>
               {m}ヶ月
             </button>
           ))}
@@ -1309,11 +1538,11 @@ function Timeline({ natal, name, months, setMonths }) {
         <svg viewBox={`0 0 ${CW} ${CH}`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="運気の推移グラフ">
           <defs>
             <linearGradient id="trendArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#9b7cff" stopOpacity="0.38" />
-              <stop offset="100%" stopColor="#9b7cff" stopOpacity="0.02" />
+              <stop offset="0%" stopColor={C.brass} stopOpacity="0.3" />
+              <stop offset="100%" stopColor={C.brass} stopOpacity="0.02" />
             </linearGradient>
             <linearGradient id="trendLine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#9b7cff" /><stop offset="55%" stopColor={C.gold} /><stop offset="100%" stopColor={C.teal} />
+              <stop offset="0%" stopColor={C.brass} /><stop offset="55%" stopColor={C.gold} /><stop offset="100%" stopColor={C.teal} />
             </linearGradient>
           </defs>
           <line x1={pL} y1={baseY} x2={CW - pR} y2={baseY} stroke={C.line} strokeWidth="1" strokeDasharray="3 4" />
@@ -1341,12 +1570,12 @@ function Timeline({ natal, name, months, setMonths }) {
       <div style={{ display: "grid", gap: 10, gridTemplateColumns: "1fr 1fr", marginBottom: 18 }}>
         <div className="card" style={{ padding: "14px 16px", borderColor: C.teal + "66" }}>
           <div style={{ fontSize: 11, letterSpacing: ".14em", color: C.teal, marginBottom: 6 }}>運気が上がる月</div>
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 18, fontWeight: 700 }}>{best.M}月<span style={{ fontSize: 12, color: C.slate, marginLeft: 6 }}>{best.Y}</span></div>
+          <div style={{ fontFamily: F.head, fontSize: 18, fontWeight: 700 }}>{best.M}月<span style={{ fontSize: 12, color: C.slate, marginLeft: 6 }}>{best.Y}</span></div>
           <div style={{ fontSize: 12, color: C.slate, marginTop: 3 }}>{trLevel(best.score).t} {trLevel(best.score).arrow}</div>
         </div>
         <div className="card" style={{ padding: "14px 16px", borderColor: C.rose + "66" }}>
           <div style={{ fontSize: 11, letterSpacing: ".14em", color: C.rose, marginBottom: 6 }}>踏ん張りどき</div>
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 18, fontWeight: 700 }}>{worst.M}月<span style={{ fontSize: 12, color: C.slate, marginLeft: 6 }}>{worst.Y}</span></div>
+          <div style={{ fontFamily: F.head, fontSize: 18, fontWeight: 700 }}>{worst.M}月<span style={{ fontSize: 12, color: C.slate, marginLeft: 6 }}>{worst.Y}</span></div>
           <div style={{ fontSize: 12, color: C.slate, marginTop: 3 }}>{trLevel(worst.score).t} {trLevel(worst.score).arrow}</div>
         </div>
       </div>
@@ -1358,8 +1587,8 @@ function Timeline({ natal, name, months, setMonths }) {
           <div className="card" style={{ padding: "4px 16px" }}>
             {events.slice(0, 8).map((e, i) => (
               <div key={i} className="rowline" style={{ padding: "12px 0", display: "flex", gap: 10, alignItems: "baseline", flexWrap: "wrap" }}>
-                <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", color: C.gold, minWidth: 92 }}>{e.label}ごろ</span>
-                <span style={{ fontSize: 13.5, color: "#c8c5bc" }}>
+                <span style={{ fontFamily: F.head, color: C.gold, minWidth: 92 }}>{e.label}ごろ</span>
+                <span style={{ fontSize: 13.5, color: C.slate }}>
                   <b style={{ color: e.good ? C.teal : C.rose }}>{TR_THEME[e.it.tp].w}</b>が「{TR_TARGET[e.it.np]}」に効き始める（{e.good ? "追い風" : "課題"}）
                 </span>
               </div>
@@ -1380,8 +1609,8 @@ function Timeline({ natal, name, months, setMonths }) {
           return (
             <div key={i} className="card" style={{ padding: "13px 15px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, minWidth: 92 }}>{r.Y}年{r.M}月</div>
-                <div style={{ flex: 1, position: "relative", height: 8, background: "rgba(14,11,42,.6)", borderRadius: 6, border: `1px solid ${C.line}` }}>
+                <div style={{ fontFamily: F.head, fontSize: 15, minWidth: 92 }}>{r.Y}年{r.M}月</div>
+                <div style={{ flex: 1, position: "relative", height: 8, background: "rgba(25,25,25,.6)", borderRadius: 6, border: `1px solid ${C.line}` }}>
                   <div style={{ position: "absolute", left: "50%", top: -2, bottom: -2, width: 1, background: C.line }} />
                   <div style={{ position: "absolute", top: 0, bottom: 0, borderRadius: 6, background: pos ? lv.c : C.rose, opacity: .9, [pos ? "left" : "right"]: "50%", width: `${pct}%` }} />
                 </div>
@@ -1390,7 +1619,7 @@ function Timeline({ natal, name, months, setMonths }) {
               {top2.length > 0 && (
                 <div style={{ marginTop: 9, display: "grid", gap: 4 }}>
                   {top2.map((it, j) => (
-                    <div key={j} style={{ fontSize: 12.5, color: "#b9b6ad", lineHeight: 1.6, display: "flex", gap: 7, alignItems: "baseline" }}>
+                    <div key={j} style={{ fontSize: 12.5, color: C.slate, lineHeight: 1.6, display: "flex", gap: 7, alignItems: "baseline" }}>
                       <span style={{ color: it.c >= 0 ? C.teal : C.rose, fontSize: 10 }}>●</span>
                       <span>{TR_THEME[it.tp].w} → {TR_TARGET[it.np]}（{it.c >= 0 ? "追い風" : "課題"}）</span>
                       {r.onset.has(transitKey(it)) && (SLOW_IMPACT[it.tp] || 0) >= 0.9 && <span style={{ fontSize: 10, color: C.gold, border: `1px solid ${C.line}`, borderRadius: 8, padding: "0 5px" }}>今月から</span>}
@@ -1422,7 +1651,7 @@ function NowView({ natal, name, tdate, setTdate, todayISO }) {
   return (
     <div>
       <div className="card" style={{ padding: "16px 18px", marginBottom: 18 }}>
-        <div style={{ fontSize: 13, color: "#c8c5bc", lineHeight: 1.9 }}>
+        <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.9 }}>
           <b style={{ color: C.gold }}>いまの空</b>をあなたの出生図に重ねて「今どこが刺激されているか」を見ます。日付を変えれば未来・過去も見られます。
         </div>
         <div style={{ marginTop: 14, maxWidth: 240 }}>
@@ -1431,11 +1660,11 @@ function NowView({ natal, name, tdate, setTdate, todayISO }) {
         </div>
       </div>
 
-      <div className="card" style={{ padding: "18px 20px", marginBottom: 20, borderColor: C.brass + "55", background: "linear-gradient(180deg, rgba(62,50,128,0.62), rgba(30,24,72,0.55))" }}>
-        <div style={{ fontSize: 11, letterSpacing: ".18em", color: C.brass, textTransform: "uppercase", marginBottom: 10 }}>
-          {isToday ? "いまの空模様" : `${tdate} ごろの空模様`}
+      <div className="card card-navy" style={{ padding: "22px 24px", marginBottom: 22 }}>
+        <div className="eyebrow" style={{ fontSize: 10, letterSpacing: ".3em", color: C.paperDim, marginBottom: 13 }}>
+          {isToday ? "い ま の 空 模 様" : `${tdate} ごろの空模様`}
         </div>
-        <p style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: "clamp(15px,2.3vw,18px)", lineHeight: 2, margin: 0 }}>
+        <p style={{ fontFamily: F.head, fontSize: "clamp(15px,2.3vw,18px)", lineHeight: 2, margin: 0 }}>
           {transits.length === 0
             ? <>大きな節目のトランジットは少なめ。{name ? `${name}さんにとって` : ""}比較的おだやかで、自分のペースで進めやすい時期です。</>
             : <>いまは<span style={{ color: C.gold }}>「{TR_THEME[slow.tp].w}」</span>のテーマが動いている時期。全体では追い風{transits.filter(t => t.asp.harm !== "hard").length}・課題{transits.filter(t => t.asp.harm === "hard").length}の配分です。</>}
@@ -1452,14 +1681,14 @@ function NowView({ natal, name, tdate, setTdate, todayISO }) {
             const th = TR_THEME[it.tp];
             return (
               <div key={i} className="card" style={{ padding: "14px 16px", borderLeft: `2px solid ${col}` }}>
-                <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15.5, fontWeight: 600, lineHeight: 1.6 }}>
+                <div style={{ fontFamily: F.head, fontSize: 15.5, fontWeight: 600, lineHeight: 1.6 }}>
                   <span style={{ color: C.gold }}>{th.w}</span>の星が、あなたの「{TR_TARGET[it.np]}」を刺激中
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "7px 0", flexWrap: "wrap" }}>
                   <span style={{ fontSize: 12.5, color: C.slate }}>{PMAP[it.tp].g} {PMAP[it.tp].jp}（空）× {PMAP[it.np].g} {PMAP[it.np].jp}（生まれ持った）</span>
                   <span style={{ fontSize: 10.5, color: col, border: `1px solid ${col}66`, borderRadius: 8, padding: "1px 7px" }}>{label}</span>
                 </div>
-                <div style={{ fontSize: 13.5, color: "#c8c5bc", lineHeight: 1.85 }}>{isHard ? th.hard : th.good}</div>
+                <div style={{ fontSize: 13.5, color: C.slate, lineHeight: 1.85 }}>{isHard ? th.hard : th.good}</div>
               </div>
             );
           })}
@@ -1471,7 +1700,7 @@ function NowView({ natal, name, tdate, setTdate, todayISO }) {
         {TRANSIT_PLANETS.map(k => (
           <div key={k} className="rowline" style={{ padding: "11px 0", display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ width: 22, textAlign: "center", color: C.brass, fontSize: 18 }}>{PMAP[k].g}</span>
-            <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, minWidth: 54 }}>{PMAP[k].jp}</span>
+            <span style={{ fontFamily: F.head, fontSize: 15, minWidth: 54 }}>{PMAP[k].jp}</span>
             <span style={{ color: C.gold }}>{SIGNS[signIdx(tchart[k])].g} {SIGNS[signIdx(tchart[k])].jp}</span>
           </div>
         ))}
@@ -1502,8 +1731,8 @@ function PlacesView({ natal, birth, hasTime, name }) {
   if (!hasTime) {
     return (
       <div className="card" style={{ padding: "22px 20px" }}>
-        <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 16, color: C.gold, marginBottom: 8 }}>出生時刻が必要です</div>
-        <div style={{ fontSize: 13.5, color: "#c8c5bc", lineHeight: 1.9 }}>
+        <div style={{ fontFamily: F.head, fontSize: 16, color: C.gold, marginBottom: 8 }}>出生時刻が必要です</div>
+        <div style={{ fontSize: 13.5, color: C.slate, lineHeight: 1.9 }}>
           「開運の土地」は、生まれた瞬間にどの星がその土地で最高潮になるかで見ます。出生時刻が分かると計算できるので、入力に戻って時刻を入れてみてください。
         </div>
       </div>
@@ -1516,7 +1745,7 @@ function PlacesView({ natal, birth, hasTime, name }) {
   const caution = cities.filter(c => c.score < -0.4).slice(-4).reverse();
 
   const HitLine = ({ h }) => (
-    <div style={{ fontSize: 13, color: "#c8c5bc", lineHeight: 1.8 }}>
+    <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.8 }}>
       <b style={{ color: h.good ? C.gold : C.rose }}>{PMAP[h.pk].jp}</b>が{acgVerb(h.ang)}土地。{h.txt}<span style={{ color: C.slate }}>（{ACG_ANGLE[h.ang]}の面で）</span>
     </div>
   );
@@ -1527,14 +1756,14 @@ function PlacesView({ natal, birth, hasTime, name }) {
       <div style={{ display: "flex", gap: 8, marginBottom: 16 }}>
         {Object.entries(ACG_MODES).map(([k, m]) => (
           <button key={k} onClick={() => setMode(k)} className="btn-ghost"
-            style={{ flex: 1, justifyContent: "center", borderColor: mode === k ? C.brass : C.line, background: mode === k ? "rgba(201,169,78,0.10)" : "none", color: mode === k ? C.gold : C.slate }}>
+            style={{ flex: 1, justifyContent: "center", borderColor: mode === k ? C.brass : C.line, background: mode === k ? "rgba(224,113,42,0.10)" : "none", color: mode === k ? C.gold : C.slate }}>
             {m.label}
           </button>
         ))}
       </div>
 
       <div className="card" style={{ padding: "16px 18px", marginBottom: 18 }}>
-        <div style={{ fontSize: 13, color: "#c8c5bc", lineHeight: 1.9 }}>{M.intro}</div>
+        <div style={{ fontSize: 13, color: C.slate, lineHeight: 1.9 }}>{M.intro}</div>
       </div>
 
       {/* lucky */}
@@ -1544,7 +1773,7 @@ function PlacesView({ natal, birth, hasTime, name }) {
         {lucky.map((c, i) => (
           <div key={i} className="card" style={{ padding: "15px 16px", borderLeft: `2px solid ${C.gold}` }}>
             <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 7 }}>
-              <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 18, fontWeight: 700 }}>{c.n}</span>
+              <span style={{ fontFamily: F.head, fontSize: 18, fontWeight: 700 }}>{c.n}</span>
               <span style={{ fontSize: 12, color: C.slate }}>{c.c}</span>
               {i === 0 && <span style={{ fontSize: 10.5, color: C.gold, border: `1px solid ${C.brass}`, borderRadius: 8, padding: "1px 7px", marginLeft: "auto" }}>いちばんの{M.label}運</span>}
             </div>
@@ -1560,7 +1789,7 @@ function PlacesView({ natal, birth, hasTime, name }) {
           {caution.map((c, i) => (
             <div key={i} className="card" style={{ padding: "15px 16px", borderLeft: `2px solid ${C.rose}` }}>
               <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginBottom: 7 }}>
-                <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 18, fontWeight: 700 }}>{c.n}</span>
+                <span style={{ fontFamily: F.head, fontSize: 18, fontWeight: 700 }}>{c.n}</span>
                 <span style={{ fontSize: 12, color: C.slate }}>{c.c}</span>
               </div>
               {(c.hits.filter(h => !h.good).length ? c.hits.filter(h => !h.good) : c.hits).slice(0, 2).map((h, j) => <HitLine key={j} h={h} />)}
@@ -1579,9 +1808,9 @@ function PlacesView({ natal, birth, hasTime, name }) {
           return (
             <div key={i} className="rowline" style={{ padding: "11px 0", display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ color: lv.col, fontSize: 16, width: 18, textAlign: "center" }}>{lv.t}</span>
-              <span style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, minWidth: 90 }}>{c.n}</span>
+              <span style={{ fontFamily: F.head, fontSize: 15, minWidth: 90 }}>{c.n}</span>
               <span style={{ fontSize: 11.5, color: C.slate, minWidth: 60 }}>{c.c}</span>
-              <span style={{ fontSize: 12, color: "#b9b6ad", marginLeft: "auto", textAlign: "right" }}>
+              <span style={{ fontSize: 12, color: C.slate, marginLeft: "auto", textAlign: "right" }}>
                 {top ? <>{PMAP[top.pk].g} {PMAP[top.pk].jp}が{acgVerb(top.ang)}</> : "特徴薄め"}
               </span>
             </div>
@@ -1606,16 +1835,16 @@ function ReadingGuide({ hasTime }) {
   ];
   return (
     <div>
-      <p style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 16, lineHeight: 2, color: C.gold, marginTop: 0, marginBottom: 24 }}>
+      <p style={{ fontFamily: F.head, fontSize: 16, lineHeight: 2, color: C.gold, marginTop: 0, marginBottom: 24 }}>
         ホロスコープは占いというより、自分を映す象徴の地図です。上から順に、こう辿ると迷いません。
       </p>
       <div style={{ display: "grid", gap: 2 }}>
         {steps.map(s => (
           <div key={s.n} className="card" style={{ padding: "20px 20px", display: "grid", gridTemplateColumns: "auto 1fr", gap: 18, borderRadius: 8 }}>
-            <div style={{ fontFamily: "'Outfit', sans-serif", fontSize: 34, color: C.brass, lineHeight: 1, opacity: .9 }}>{s.n}</div>
+            <div style={{ fontFamily: F.display, fontSize: 34, color: C.brass, lineHeight: 1, opacity: .9 }}>{s.n}</div>
             <div>
-              <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 17, fontWeight: 600, marginBottom: 7 }}>{s.t}</div>
-              <div style={{ fontSize: 14, color: "#c8c5bc", lineHeight: 1.9 }}>{s.b}</div>
+              <div style={{ fontFamily: F.head, fontSize: 17, fontWeight: 600, marginBottom: 7 }}>{s.t}</div>
+              <div style={{ fontSize: 14, color: C.slate, lineHeight: 1.9 }}>{s.b}</div>
             </div>
           </div>
         ))}
@@ -1625,9 +1854,9 @@ function ReadingGuide({ hasTime }) {
       <div className="lbl" style={{ margin: "30px 0 10px" }}>用語の早見表</div>
       <div style={{ display: "grid", gap: 18, gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
         <div className="card" style={{ padding: "16px 18px" }}>
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, marginBottom: 10, color: C.gold }}>10天体の意味</div>
+          <div style={{ fontFamily: F.head, fontSize: 15, marginBottom: 10, color: C.gold }}>10天体の意味</div>
           {PLANETS.filter(p => p.k !== "MC").map(p => (
-            <div key={p.k} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: "#c8c5bc" }}>
+            <div key={p.k} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: C.slate }}>
               <span style={{ color: C.brass, width: 20, textAlign: "center" }}>{p.g}</span>
               <span style={{ width: 42, color: C.ivory }}>{p.jp}</span>
               <span>{p.dom}</span>
@@ -1635,24 +1864,24 @@ function ReadingGuide({ hasTime }) {
           ))}
         </div>
         <div className="card" style={{ padding: "16px 18px" }}>
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, marginBottom: 10, color: C.gold }}>4エレメント</div>
+          <div style={{ fontFamily: F.head, fontSize: 15, marginBottom: 10, color: C.gold }}>4エレメント</div>
           {Object.entries(ELEMENTS).map(([el, v]) => (
-            <div key={el} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: "#c8c5bc", alignItems: "center" }}>
+            <div key={el} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: C.slate, alignItems: "center" }}>
               <span style={{ width: 10, height: 10, borderRadius: 10, background: v.c }} />
               <span style={{ width: 24, color: C.ivory }}>{el}</span><span>{v.d}</span>
             </div>
           ))}
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, margin: "14px 0 10px", color: C.gold }}>3区分（クオリティ）</div>
+          <div style={{ fontFamily: F.head, fontSize: 15, margin: "14px 0 10px", color: C.gold }}>3区分（クオリティ）</div>
           {[["活動", "物事を始める"], ["不動", "続けて深める"], ["柔軟", "変化に合わせる"]].map(([q, d]) => (
-            <div key={q} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: "#c8c5bc" }}>
+            <div key={q} style={{ display: "flex", gap: 10, padding: "5px 0", fontSize: 13, color: C.slate }}>
               <span style={{ width: 34, color: C.ivory }}>{q}</span><span>{d}</span>
             </div>
           ))}
         </div>
         <div className="card" style={{ padding: "16px 18px" }}>
-          <div style={{ fontFamily: "'Zen Maru Gothic', sans-serif", fontSize: 15, marginBottom: 10, color: C.gold }}>12ハウス（人生の舞台）</div>
+          <div style={{ fontFamily: F.head, fontSize: 15, marginBottom: 10, color: C.gold }}>12ハウス（人生の舞台）</div>
           {HOUSES.map((h, i) => (
-            <div key={i} style={{ display: "flex", gap: 10, padding: "4px 0", fontSize: 12.5, color: "#c8c5bc" }}>
+            <div key={i} style={{ display: "flex", gap: 10, padding: "4px 0", fontSize: 12.5, color: C.slate }}>
               <span style={{ color: C.brass, width: 24 }}>{i + 1}</span><span>{h}</span>
             </div>
           ))}
